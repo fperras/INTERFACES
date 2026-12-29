@@ -16,7 +16,7 @@ int main(){
     //After these have been found, the structures are compiled into mol2 and cif files and the fits are written.
 
     char input_filename[120], mol2_filename[120], error_filename[128], buffer[6000], keyword[64], support[32];
-    int  i, j, k, l, line_Atoms, line_Bonds, N_atoms=0, N_bonds=0, N_curves=0, N_constraints=0, meticulous=0, bulk=0, ZCWg=99, sym_gen=0;
+    int  i, j, k, l, line_Atoms, line_Bonds, N_atoms=0, N_bonds=0, N_curves=0, N_constraints=0, meticulous=0, bulk=0, ZCWg=99, sym_gen=0, sym_gen2=0;
     long long int  N_steps_Z=1, N_steps_X=1, N_steps_Y=1, N_rotatable_bonds=0,max_acceptable_struct = 1000, max_nrec=10000, min_nrec=1;
     double threshold_accuracy=90., z_min=0., z_max=0., cutoff_RMSD=2.5;
 
@@ -215,6 +215,13 @@ int main(){
         else if(strcmp(keyword, "sym_gen")==0){
             //automatic generation of symmetry-generated atoms turned on
             sym_gen=1;
+            sprintf(keyword,"void");
+        }
+
+        else if(strcmp(keyword, "sym_gen2")==0){
+            //automatic generation of symmetry-generated atoms turned on
+            sym_gen=1;
+            sym_gen2=1;
             sprintf(keyword,"void");
         }
 
@@ -1292,7 +1299,7 @@ int main(){
                      }
 
                     else
-                        curve_chi2[kk] = calculate_curve_Chi2(REDOR[kk],xyz_priv,cell);
+                        curve_chi2[kk] = calculate_curve_Chi2(REDOR[kk],xyz_priv,cell,sym_gen2);
 
                     REDOR[kk].chi2_min = (curve_chi2[kk]<REDOR[kk].chi2_min)*curve_chi2[kk] + (curve_chi2[kk]>=REDOR[kk].chi2_min)*REDOR[kk].chi2_min;
                     chi2 = chi2 + curve_chi2[kk];
@@ -1601,7 +1608,7 @@ int main(){
                 if(metic[kk]==0)
                     curve_chi2[kk] = REDOR[kk].X2[d_indices[kk]][std_indices[kk]];
                 else
-                    curve_chi2[kk] = calculate_curve_Chi2(REDOR[kk],xyz_priv,cell);
+                    curve_chi2[kk] = calculate_curve_Chi2(REDOR[kk],xyz_priv,cell,sym_gen2);
 
                 if(curve_chi2[kk]>REDOR[kk].chi2_max){
                     check_chi2_threshold++;
@@ -1676,7 +1683,7 @@ int main(){
         if(meticulous==0)
             write_fits(filename_base,support,REDOR);
         else
-            write_fits_meticulous(filename_base,support,REDOR,xyz_it,cell);
+            write_fits_meticulous(filename_base,support,REDOR,xyz_it,cell,sym_gen2);
         exit(1);
     }
 
@@ -1726,7 +1733,7 @@ int main(){
     if(meticulous==0)
         write_fits(filename_base,support,REDOR);
     else
-        write_fits_meticulous(filename_base,support,REDOR,xyz_it,cell);
+        write_fits_meticulous(filename_base,support,REDOR,xyz_it,cell,sym_gen2);
     printf("_____________________________________________________________________________________________________\n");
     printf("\nStructure determination finished successfully\n");
 

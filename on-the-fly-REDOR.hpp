@@ -100,15 +100,16 @@ void find_images(int detected_index,int max_nrec, int min_nrec, REDOR_dataset &R
             }
     }
 
+    //In the case of strong couplings, the above guideline fails, so this doubles the number of recoupled spins
+    if(keep<2./(abundance))
+        keep=(int)(2./(abundance));
+
     if(images<min_nrec)
         keep=min_nrec;
 
     if(keep>max_nrec)
         keep=max_nrec;
 
-    //In the case of strong couplings, the above guideline fails, so this doubles the number of recoupled spins
-    if(keep<2./(abundance))
-        keep=(int)(2./(abundance));
     //removing the excess recoupled atom images from the vector
     dists.resize(keep);
 
@@ -262,7 +263,33 @@ double coswDt(double sa, double ca, double sb, double cb, double sg, double cg, 
     return 0.0;
 }
 
-double REDOR_full(double time, REDOR_dataset &REDOR, vector< vector<double> > &xyz, vector< vector<double> > &cell){
+double REDOR_gas(double time, REDOR_dataset &REDOR, double cell_volume, double r0){
+    //Function used to calculate a continuum model-based dephasing to reduce spin system sizes
+    int sites_per_cell = REDOR.recoupled.size();
+    double spins_per_cell = sites_per_cell*REDOR.NA;
+    double c = spins_per_cell/cell_volume;
+    double S = 0.5*(double)REDOR.spin;
+
+    if(S==0.5)
+        return 1.-exp(-c/pow(r0,3.)*64*Pi/45*pow(REDOR.RDD1A*REDOR.order_parameter*time,2.));
+
+    return 1.-exp(-c/pow(r0,3.)*128*Pi*S*(S+1.)/135*pow(REDOR.RDD1A*REDOR.order_parameter*time,2.));
+}
+
+double SEDOR_gas(double time, REDOR_dataset &REDOR, double cell_volume, double r0){
+    //Function used to calculate a continuum model-based dephasing to reduce spin system sizes
+    int sites_per_cell = REDOR.recoupled.size();
+    double spins_per_cell = sites_per_cell*REDOR.NA;
+    double c = spins_per_cell/cell_volume;
+    double S = 0.5*(double)REDOR.spin;
+
+    if(S==0.5)
+        return 1.-exp(-c/pow(r0,3.)*8*Pi*Pi*Pi/15*pow(REDOR.RDD1A*REDOR.order_parameter*time,2.));
+
+    return 1.-exp(-c/pow(r0,3.)*16*Pi*Pi*Pi*S*(S+1.)/45*pow(REDOR.RDD1A*REDOR.order_parameter*time,2.));
+}
+
+double REDOR_full(double time, REDOR_dataset &REDOR, vector< vector<double> > &xyz, vector< vector<double> > &cell, int sym_gen2){
     //This function returns the dephasing form a group of detected spins as an average
     //for intramolecular REDOR
 	double DSS0=0.;
@@ -287,7 +314,13 @@ double REDOR_full(double time, REDOR_dataset &REDOR, vector< vector<double> > &x
     cg.resize(N_orient,0.);
     intensity.resize(N_orient,0.);
     ZCWt(sa,ca,sb,cb,sg,cg,intensity,N_orient);
-    double x, y, z, xy, alphaD, betaD, DS;
+    double x, y, z, xy, alphaD, betaD, DS, r0=0;
+
+    //calculating the unit cell volume used with sym_gen for the continuum model
+    vector<double> unit_cell;
+    unit_cell.resize(6,1.);
+    calc_cell_dimensions(cell,unit_cell);
+    double cell_volume= calc_cell_volume(unit_cell);
 
 
     //calculation of the multispin REDOR or RESPDOR datapoint intensity
@@ -309,6 +342,8 @@ double REDOR_full(double time, REDOR_dataset &REDOR, vector< vector<double> > &x
             z = xyz[REDOR.detected[i]][2]-xyz[rec][2]+lattice_shift[0][2];
 
             distance = sqrt(x*x+y*y+z*z);
+            if(distance>r0)
+                r0=distance;
 
             if(REDOR.type==1)//REDOR
                 DSS0 = DSS0+  REDOR.NA*REDOR_DSS0(RDD(REDOR.RDD1A,distance),time,REDOR.order_parameter,REDOR.spin)/ndet;
@@ -334,6 +369,10 @@ double REDOR_full(double time, REDOR_dataset &REDOR, vector< vector<double> > &x
             y = xyz[REDOR.detected[i]][1]-xyz[rec][1]+lattice_shift[0][1];
             z = xyz[REDOR.detected[i]][2]-xyz[rec][2]+lattice_shift[0][2];
 
+            distance = sqrt(x*x+y*y+z*z);
+            if(distance>r0)
+                r0=distance;
+
             xy = sqrt(x*x+y*y);
             z = fabs(z);
             if(x>0.)
@@ -343,7 +382,7 @@ double REDOR_full(double time, REDOR_dataset &REDOR, vector< vector<double> > &x
             else
                 alphaD=0.0;
             betaD=atan(xy/(z));
-            D[j] = RDD(REDOR.RDD1A,sqrt(x*x+y*y+z*z))*REDOR.order_parameter;
+            D[j] = RDD(REDOR.RDD1A,distance)*REDOR.order_parameter;
             sincos(alphaD,&saD[j],&caD[j]);
             sincos(betaD,&sbD[j],&cbD[j]);
         }
@@ -371,10 +410,17 @@ double REDOR_full(double time, REDOR_dataset &REDOR, vector< vector<double> > &x
 
 	}
 
+	if(sym_gen2){
+        if(REDOR.type==1)
+            DSS0 = 1.-(1.-DSS0)*(1.-REDOR_gas(time,REDOR,cell_volume,r0));
+        if(REDOR.type==2)
+            DSS0 = 1.-(1.-DSS0)*(1.-SEDOR_gas(time,REDOR,cell_volume,r0));
+	}
+
     return DSS0*REDOR.scaling_factor;
 }
 
-double calculate_curve_Chi2(REDOR_dataset &REDOR, vector< vector<double> > &xyz, vector< vector<double> > &cell){
+double calculate_curve_Chi2(REDOR_dataset &REDOR, vector< vector<double> > &xyz, vector< vector<double> > &cell, int sym_gen2){
     //This function returns the Chi2 contribution from a single curve.
 
     int i, Npoints = REDOR.DSS0.size();
@@ -389,14 +435,14 @@ double calculate_curve_Chi2(REDOR_dataset &REDOR, vector< vector<double> > &xyz,
     }
 
     for(i=0; i<Npoints; i++){
-        DSS0_calc=REDOR_full(REDOR.tmix[i],REDOR,xyz,cell);
+        DSS0_calc=REDOR_full(REDOR.tmix[i],REDOR,xyz,cell,sym_gen2);
         X2 = X2 + pow((REDOR.DSS0[i]-DSS0_calc),2.) / pow((REDOR.DSS0[i]+REDOR.scaling_factor/10.),2.);
     }
 
     return X2;
 }
 
-void write_fits_meticulous(char *base_filename, const char *support_name, vector< REDOR_dataset > &REDOR, vector< vector< vector< vector<double> > > > &xyz, vector< vector<double> > &cell){
+void write_fits_meticulous(char *base_filename, const char *support_name, vector< REDOR_dataset > &REDOR, vector< vector< vector< vector<double> > > > &xyz, vector< vector<double> > &cell, int sym_gen2){
     //This function writes out the REDOR curves form the best-fit structure as well as the range of dephasing for each curve
     //Data is stored in a CSV file
     //In the arrays listing the best-fin, minimum, and maximum distances and STDEV the indices have the following meaning:
@@ -443,11 +489,11 @@ void write_fits_meticulous(char *base_filename, const char *support_name, vector
                 fprintf(out,"%lf,,",DSS0);
             }
             else{
-                DSS0=REDOR_full(time,REDOR[j],xyz[j][0],cell);
+                DSS0=REDOR_full(time,REDOR[j],xyz[j][0],cell,sym_gen2);
                 fprintf(out,"%lf,",DSS0);
-                DSS0=REDOR_full(time,REDOR[j],xyz[j][1],cell);
+                DSS0=REDOR_full(time,REDOR[j],xyz[j][1],cell,sym_gen2);
                 fprintf(out,"%lf,",DSS0);
-                DSS0=REDOR_full(time,REDOR[j],xyz[j][2],cell);
+                DSS0=REDOR_full(time,REDOR[j],xyz[j][2],cell,sym_gen2);
                 fprintf(out,"%lf,,",DSS0);
             }
         }
@@ -455,120 +501,3 @@ void write_fits_meticulous(char *base_filename, const char *support_name, vector
     }
     fclose(out);
 }
-
-void precalculate_dephasing(vector<double> &calc_DSS0, REDOR_dataset &REDOR, vector< vector<double> > &xyz, vector< vector<double> > &cell){
-    //This function calculated the dephasing levels for a given set of xyz coordinates at the experimentally-specified recoupling times
-    //Designed to be used with the calculate_curve_Chi2_multi() function.
-
-    int i,j, Npoints = REDOR.DSS0.size();
-
-    if(REDOR.type==0){//surface-to-atom
-        for(i=0; i<Npoints; i++){
-            calc_DSS0[i]=DSS0_full(REDOR.tmix[i],REDOR,xyz);
-        }
-        return;
-    }
-
-    for(i=0; i<Npoints; i++){
-        calc_DSS0[i]=REDOR_full(REDOR.tmix[i],REDOR,xyz,cell);
-    }
-    return;
-}
-
-double calculate_curve_Chi2_multi(double *curve_chi2, REDOR_dataset &REDOR, vector< vector<double> > &xyz, vector< vector<double> > &cell){
-    //This function returns the Chi2 contributions from a single curve in a system containing multiple molecules
-    //The function loops over site populations from 5% to 50 % in 5% increments and stores the curve_chi2 values
-    //in an array of the same name. These values can then be compared to determine whether the site is statistically
-    //significant or not. The dephasing levels determined from a prior structure determination are imported as
-    //base_DSS0[Npoints].
-
-    int i,j, Npoints = REDOR.DSS0.size();
-    double DSS0_calc, weight, minimum=100000000.;
-    vector<double> new_DSS0;
-    new_DSS0.resize(Npoints, 0.);
-    precalculate_dephasing(new_DSS0,REDOR,xyz,cell);
-
-    if(REDOR.type==0){//surface-to-atom
-        for(j=0;j<10;j++){
-            weight = 0.05 + 0.05*j;
-            curve_chi2[j]=0.0;
-            for(i=0; i<Npoints; i++){
-                DSS0_calc = weight*new_DSS0[i] + (1.-weight)*REDOR.DSS0sim_prev[i];
-                curve_chi2[j] = curve_chi2[j] + pow((REDOR.DSS0[i]-DSS0_calc),2.) / pow((REDOR.DSS0[i]+REDOR.scaling_factor/10.),2.);
-            }
-            minimum = (minimum < curve_chi2[j])*minimum + (minimum > curve_chi2[j])*curve_chi2[j];
-        }
-        return minimum;
-    }
-
-    for(j=0;j<10;j++){
-        weight = 0.05 + 0.05*j;
-        curve_chi2[j]=0.0;
-        for(i=0; i<Npoints; i++){
-            DSS0_calc = weight*new_DSS0[i] + (1.-weight)*REDOR.DSS0sim_prev[i];
-            curve_chi2[j] = curve_chi2[j] + pow((REDOR.DSS0[i]-DSS0_calc),2.) / pow((REDOR.DSS0[i]+REDOR.scaling_factor/10.),2.);
-        }
-        minimum = (minimum < curve_chi2[j])*minimum + (minimum > curve_chi2[j])*curve_chi2[j];
-    }
-    return minimum;
-}
-
-void write_fits_multi(int found_structures, char *base_filename, vector< REDOR_dataset > &REDOR, vector< vector< vector<double> > > &xyz, vector<double> &weights, vector< vector<double> > &cell){
-    //This function writes out the REDOR curves for the multi-model fit
-    //Data is stored in a CSV file
-    //In the arrays listing the best-fin, minimum, and maximum distances and STDEV the indices have the following meaning:
-    //0=Best Fit, 1=Smallest distance and 2=Largest distance from the surface
-    FILE *error_file;
-    char fits_filename[128];
-    int i, j, k, l;
-    double DSS0;
-    FILE *out;
-
-    sprintf(fits_filename, "%s_multi-site_REDOR_fits.csv", base_filename);
-    remove(fits_filename);
-    out=fopen(fits_filename,"w");
-
-    if(out==NULL){
-        error_file=fopen("Errors.txt","a");
-        fprintf(error_file, "\nERROR: Could not write REDOR file '%s' for best fit structure\n", fits_filename);
-        fclose(error_file);
-    }
-
-    //writing the header to the CSV file
-    fprintf(out,",");
-    for(i=0;i<REDOR.size();i++){
-        fprintf(out,",%s,",REDOR[i].filename);
-    }
-    fprintf(out,"\ntime (s),,");
-    for(i=0;i<REDOR.size();i++){
-        fprintf(out,"best-fit,,");
-    }
-    fprintf(out,"\n");
-
-    //writing out the dephasing values to the CSV file
-    for(i=1;i<=500;i++){
-        double time=i*0.0001;
-        fprintf(out,"%lf,,",time);
-
-        for(j=0;j<REDOR.size();j++){
-            if(REDOR[j].type==0){//surface curves
-                DSS0=0.;
-                for(k=0;k<found_structures;k++){
-                    DSS0 += weights[k]*DSS0_full(time,REDOR[j],xyz[k]);
-                }
-                fprintf(out,"%lf,,",DSS0);
-            }
-            else{
-
-                DSS0=0.;
-                for(k=0;k<found_structures;k++){
-                    DSS0 += weights[k]*REDOR_full(time,REDOR[j],xyz[k],cell);
-                }
-                fprintf(out,"%lf,,",DSS0);
-            }
-        }
-        fprintf(out,"\n");
-    }
-    fclose(out);
-}
-
