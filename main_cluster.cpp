@@ -222,16 +222,18 @@ int main(int argc, char *argv[]){
         }
 
         else if(strcmp(keyword, "sym_gen")==0){
-            //automatic generation of symmetry-generated atoms turned on
-            sym_gen=1;
-            sprintf(keyword,"void");
-        }
+        // Automatic generation of symmetry-generated atoms
+            sym_gen = 1;
+            sym_gen2 = 0;
+            char option[100];
 
-        else if(strcmp(keyword, "sym_gen2")==0){
-            //automatic generation of symmetry-generated atoms turned on
-            sym_gen=1;
-            sym_gen2=1;
-            sprintf(keyword,"void");
+            if(sscanf(buffer, "%*s %99s", option) == 1){
+                if(strcmp(option, "fast") == 0)
+                    sym_gen2 = 2;
+                else if(strcmp(option, "plus") == 0)
+                    sym_gen2 = 1;
+            }
+            sprintf(keyword, "void");
         }
 
         else if(strcmp(keyword, "cell_cart")==0){
@@ -991,7 +993,7 @@ int main(int argc, char *argv[]){
 
         if(sym_gen){
             remove_all_extra_atoms_REDOR(REDOR[i],xyz,cell,extra_atoms);
-            find_all_images(max_nrec,min_nrec,REDOR[i],xyz,cell);
+            find_all_images(max_nrec,min_nrec,REDOR[i],xyz,cell,sym_gen2);
         }
 
         //default case (no symmetry-generation)

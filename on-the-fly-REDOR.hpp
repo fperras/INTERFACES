@@ -19,7 +19,7 @@ void remove_all_extra_atoms_REDOR(REDOR_dataset &REDOR, vector< vector<double> >
     }
 }
 
-void find_images(int detected_index,int max_nrec, int min_nrec, REDOR_dataset &REDOR, vector< vector<double> > &xyz, vector< vector<double> > &cell){
+void find_images(int detected_index,int max_nrec, int min_nrec, REDOR_dataset &REDOR, vector< vector<double> > &xyz, vector< vector<double> > &cell, int sym_gen2){
     //Function to find all the required symmetry-generated atoms from a unit cell for a given detected spin
     //Truncates the list to 95% of the sum of dipolar coupling squared, which gives a final 99% accuracy
     //Number of this is then increased by the inverse cubic root of the abundance of the recoupled spins
@@ -104,6 +104,13 @@ void find_images(int detected_index,int max_nrec, int min_nrec, REDOR_dataset &R
     if(keep<2./(abundance))
         keep=(int)(2./(abundance));
 
+    //sym_gen_fast option requires about 1/4 the spins of sym_gen
+    if(sym_gen2==2)
+        keep = keep/4;
+
+    if(keep<1)
+        keep=1;
+
     if(images<min_nrec)
         keep=min_nrec;
 
@@ -127,11 +134,11 @@ void find_images(int detected_index,int max_nrec, int min_nrec, REDOR_dataset &R
     }
 }
 
-void find_all_images(int max_nrec, int min_nrec, REDOR_dataset &REDOR, vector< vector<double> > &xyz, vector< vector<double> > &cell){
+void find_all_images(int max_nrec, int min_nrec, REDOR_dataset &REDOR, vector< vector<double> > &xyz, vector< vector<double> > &cell, int sym_gen2){
     //Finds all symmetry-generated atom positions required to converge a given REDOR dataset
     //from a unit cell specification, structure, and abundance.
     for(int i=0;i<REDOR.detected.size();i++){
-        find_images(i,max_nrec,min_nrec,REDOR,xyz,cell);
+        find_images(i,max_nrec,min_nrec,REDOR,xyz,cell,sym_gen2);
     }
 }
 
