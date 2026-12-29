@@ -120,3 +120,10 @@
 
      The alternate isotopes that can be specified by these commands are: 2H, 6Li, 14N, 10B, 37Cl, 65Cu, 69Ga, 
      79Br, 87Rb, 97Mo, 101Ru, 107Ag, 113Cd, 117Sn, 135Ba, and 203Tl
+
+12/29/26
+-New Features
+	-Added options for sym_gen that improve speed and accuracy. These are called as:
+	sym_gen fast
+	sym_gen plus
+	These will be described in a future publication.
