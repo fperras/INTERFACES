@@ -104,9 +104,9 @@ void find_images(int detected_index,int max_nrec, int min_nrec, REDOR_dataset &R
     if(keep<2./(abundance))
         keep=(int)(2./(abundance));
 
-    //sym_gen_fast option requires about 1/3 the spins of sym_gen
+    //sym_gen_fast option requires about 1/4 the spins of sym_gen, here we are conservatively using 1/2
     if(sym_gen2==2)
-        keep = keep/3;
+        keep = keep/2;
 
     if(keep<1)
         keep=1;
