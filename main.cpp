@@ -215,7 +215,6 @@ int main(){
         else if(strcmp(keyword, "sym_gen")==0){
         // Automatic generation of symmetry-generated atoms
             sym_gen = 1;
-            sym_gen2 = 0;
             char option[100];
 
             if(sscanf(buffer, "%*s %99s", option) == 1){
@@ -975,7 +974,12 @@ int main(){
 
     vector<int> extra_atoms;
     find_extra_atoms(extra_atoms,xyz,cell);
-    //Finding required symmetry-relatex atom positions for each curve
+    //Finding required symmetry-related atom positions for each curve
+    if(sym_gen)
+        printf("_____________________________________________________________________________________________________\n");
+    if(sym_gen2!=0)
+        printf("\nThe mean field approximation to REDOR was turned on.\nNote that this model is only valid in 3D periodic systems.\n");
+
     for(i=0; i<N_curves; i++){
         REDOR[i].recoupled_index.resize(REDOR[i].detected.size());
         REDOR[i].nx.resize(REDOR[i].detected.size());
@@ -984,7 +988,10 @@ int main(){
 
         if(sym_gen){
             remove_all_extra_atoms_REDOR(REDOR[i],xyz,cell,extra_atoms);
+            printf("\nsymmetry-generated cluster sizes for curve %d\n",i+1);
             find_all_images(max_nrec,min_nrec,REDOR[i],xyz,cell,sym_gen2);
+            if(sym_gen2)
+                printf("A continuum model is used to describe dephasing caused by spins outside this radius.\n");
         }
 
         //default case (no symmetry-generation)
@@ -1012,7 +1019,6 @@ int main(){
     //getting information about the different fragments in the structure
     struct fragments fragment;
     get_fragments(N_atoms,neighbors,&fragment,xyz,cell);
-
 
     //After all the affected atoms were calculated we add the pairs with distance constraints to the lists
     //of neighbors so that collisions aren't triggered when working with things such as flexible rings

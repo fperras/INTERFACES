@@ -100,16 +100,19 @@ void find_images(int detected_index,int max_nrec, int min_nrec, REDOR_dataset &R
             }
     }
 
-    //In the case of strong couplings, the above guideline fails, so this doubles the number of recoupled spins
-    if(keep<2./(abundance))
-        keep=(int)(2./(abundance));
-
-    //sym_gen_fast option requires about 1/4 the spins of sym_gen, here we are conservatively using 1/2
-    if(sym_gen2==2)
-        keep = keep/2;
+    //sym_gen_fast option requires about 1/4 the spins of sym_gen
+    if(sym_gen2==2){
+        keep = keep/4;
+        if(keep<10)
+            keep=8;
+    }
 
     if(keep<1)
         keep=1;
+
+    //In the case of strong couplings, the above guideline fails, so this doubles the number of recoupled spins
+    if(keep<2./(abundance))
+        keep=(int)(2./(abundance));
 
     if(images<min_nrec)
         keep=min_nrec;
@@ -119,6 +122,9 @@ void find_images(int detected_index,int max_nrec, int min_nrec, REDOR_dataset &R
 
     //removing the excess recoupled atom images from the vector
     dists.resize(keep);
+
+    printf("  -Detected spin index %d has %d discrete recoupled spins\n",REDOR.detected[detected_index]+1,keep);
+    printf("   Discrete cluster has an initial radius of %.2lf Angtroms\n",dists[keep-1].distance);
 
     //storing the results with the REDOR data
     REDOR.recoupled_index[detected_index].resize(dists.size());
